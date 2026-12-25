@@ -185,6 +185,21 @@ export const _getFactoryArgs = async (client: WalletClient, deviceUniqueIdentifi
 	return { factory: values.factoryAddresses.DEVICE_WALLET_FACTORY, factoryData };
 }
 
+// The factory sets its beacon once, in initialize, so one read per chain is enough.
+// The drift guard in `_getSmartWallet` would catch a beacon that changed anyway.
+const _beacons = new Map<number, Promise<Address>>();
+
+const _beacon = (client: WalletClient, chainID: number, factory: Address): Promise<Address> => {
+	let beacon = _beacons.get(chainID);
+	if (!beacon) {
+		beacon = getContract({ abi: DeviceWalletFactory, address: factory, client }).read.beacon() as Promise<Address>;
+		_beacons.set(chainID, beacon);
+		// A failed read is not remembered, so the next call asks again.
+		beacon.catch(() => _beacons.delete(chainID));
+	}
+	return beacon;
+}
+
 export const getInitCodeHash = async (client: WalletClient, deviceUniqueIdentifier: string, deviceWalletOwnerKey: P256Key): Promise<Hex> => {
   
 	const chainID = await _chainId(client);
@@ -196,13 +211,7 @@ export const getInitCodeHash = async (client: WalletClient, deviceUniqueIdentifi
 	const deviceWalletFactoryAddress = values.factoryAddresses.DEVICE_WALLET_FACTORY;
 	const eSIMWalletFactoryAddress = values.factoryAddresses.ESIM_WALLET_FACTORY;
 
-	const deviceWalletFactory = getContract({
-		abi: DeviceWalletFactory,
-		address: deviceWalletFactoryAddress,
-		client
-	});
-
-	const beacon = await deviceWalletFactory.read.beacon();
+	const beacon = await _beacon(client, chainID, deviceWalletFactoryAddress);
 
 	// Encode the DeviceWallet.init with the init params
 	const deviceWalletInitData = encodeFunctionData({
@@ -219,7 +228,7 @@ export const getInitCodeHash = async (client: WalletClient, deviceUniqueIdentifi
 	// Encode BeaconProxy constructor args
 	const beaconProxyConstructorArgs = encodeAbiParameters(
 		parseAbiParameters("address, bytes"),
-		[beacon as `0x${string}`, deviceWalletInitData]
+		[beacon, deviceWalletInitData]
 	);
 
 	// Compute initCode
