@@ -3,6 +3,7 @@
   "version": "3.5.2",
   "description": "",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/esm/config.js",
   "files": [
     "dist"
