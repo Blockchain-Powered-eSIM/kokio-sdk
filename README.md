@@ -25,16 +25,16 @@ surface, with a code example and return type, see the
 In the mobile app:
 
 ```sh
-npm install kokio-sdk react-native-passkey
+npm install kokio-sdk viem react-native-passkey
 ```
 
 On a backend that only uses `kokio-sdk/admin`:
 
 ```sh
-npm install kokio-sdk
+npm install kokio-sdk viem
 ```
 
-The package ships as ES modules and requires Node 18 or newer (or a React Native runtime). `viem` is bundled as a dependency, so you do not need to install it separately. `react-native-passkey` is a native module, so the app installs it itself: Expo only links native modules the app lists directly, and one copy avoids version clashes.
+The package ships as ES modules and requires Node 18 or newer (or a React Native runtime). `viem` 2.55.19 or newer is a peer dependency, so the SDK uses your app's copy instead of shipping a second one. `react-native-passkey` is a native module, so the app installs it itself: Expo only links native modules the app lists directly, and one copy avoids version clashes.
 
 ## Mobile client (Expo / React Native)
 

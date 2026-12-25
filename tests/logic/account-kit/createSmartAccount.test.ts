@@ -42,13 +42,16 @@ const FIXED_BEACON = "0x00000000000000000000000000000000000beac0" as const;
 // drift-guard tests can force a match / mismatch.
 const onChainCounterfactual = vi.fn<() => Promise<`0x${string}`>>();
 
+// Counted so the per-chain beacon cache can be checked.
+const beaconRead = vi.fn<() => Promise<`0x${string}`>>(async () => FIXED_BEACON);
+
 vi.mock("viem", async (importOriginal) => {
   const actual = await importOriginal<typeof import("viem")>();
   return {
     ...actual,
     getContract: vi.fn(() => ({
       read: {
-        beacon: async () => FIXED_BEACON,
+        beacon: () => beaconRead(),
         getCounterFactualAddress: async () => onChainCounterfactual(),
       },
     })),
@@ -119,6 +122,22 @@ describe("CREATE2 counterfactual address (invariant vs compute-initCode.js)", ()
     const a = await getCounterFactualAddress(client, UID, OWNER_KEY, SALT);
     const b = await getCounterFactualAddress(client, UID, OWNER_KEY, SALT + 1n);
     expect(a).not.toBe(b);
+  });
+});
+
+// Mainnet is used nowhere else in this file, so its cache starts empty here.
+describe("beacon cache", () => {
+  const mainnet = makeMockWalletClient({ chainId: CHAIN_ID.BASE_MAINNET });
+
+  it("does not remember a failed read, then reads the beacon once per chain", async () => {
+    beaconRead.mockRejectedValueOnce(new Error("rpc down"));
+    await expect(getInitCodeHash(mainnet, UID, OWNER_KEY)).rejects.toThrow("rpc down");
+
+    const before = beaconRead.mock.calls.length;
+    await getInitCodeHash(mainnet, UID, OWNER_KEY);
+    await getCounterFactualAddress(mainnet, UID, OWNER_KEY, SALT);
+
+    expect(beaconRead.mock.calls.length - before).toBe(1);
   });
 });
 
