@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { BaseError, ContractFunctionRevertedError, encodeErrorResult, toHex } from "viem";
 import {
     KokioError,
@@ -12,8 +12,11 @@ import {
     ContractRevertError,
     decodeContractRevert,
     toContractRevertError,
+    writeContractOrThrow,
 } from "../../src/logic/errors.js";
 import { DeviceWalletFactory, PaymentAdapter, ProtocolAdmin } from "../../src/abis/index.js";
+import { BASE_BUILDER_CODE_SUFFIX } from "../../src/logic/constants.js";
+import { makeMockWalletClient } from "../utils/mockClient.js";
 
 describe("typed errors", () => {
     it("every typed error is a KokioError with a stable code and its own name", () => {
@@ -146,5 +149,24 @@ describe("toContractRevertError", () => {
 
     it("returns null for a BaseError with no revert in its cause chain", () => {
         expect(toContractRevertError(new BaseError("timed out"))).toBeNull();
+    });
+});
+
+describe("writeContractOrThrow", () => {
+    // Every admin write goes through here, so this is where they all pick up the code.
+    it("appends the Base builder code to the write", async () => {
+        const client = makeMockWalletClient({ chainId: 84532, account: "0x00000000000000000000000000000000000e0a01" });
+
+        await writeContractOrThrow(client, {
+            address: "0x00000000000000000000000000000000000fac01",
+            account: client.account!,
+            chain: undefined,
+            abi: DeviceWalletFactory,
+            functionName: "createAccount",
+            args: ["Device_11", [toHex(1n, { size: 32 }), toHex(2n, { size: 32 })], 1n],
+        });
+
+        const write = client.writeContract as ReturnType<typeof vi.fn>;
+        expect(write.mock.calls[0][0].dataSuffix).toBe(BASE_BUILDER_CODE_SUFFIX);
     });
 });

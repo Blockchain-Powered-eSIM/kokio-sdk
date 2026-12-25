@@ -1,6 +1,6 @@
 import { Address, WalletClient } from "viem";
 import { KokioSmartAccountClient } from "../types.js";
-import { _chainId, _getChainSpecificConstants } from "./constants.js";
+import { _chainId, _getChainSpecificConstants, BASE_BUILDER_CODE_SUFFIX } from "./constants.js";
 import { MissingEOAWalletError } from "./errors.js";
 import { DeviceWalletFactory } from "../abis/index.js";
 import { P256Key } from "../types.js";
@@ -28,7 +28,8 @@ export const _createAccountWithEOA = async (
         abi: DeviceWalletFactory,
         functionName: 'createAccount',
         args: [deviceUniqueIdentifier, deviceWalletOwnerKey, salt],
-        value: depositAmount
+        value: depositAmount,
+        dataSuffix: BASE_BUILDER_CODE_SUFFIX
     });
 }
 
