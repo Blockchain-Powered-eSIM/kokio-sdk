@@ -64,10 +64,9 @@
   "dependencies": {
     "@noble/curves": "2.3.0",
     "@scure/base": "1.2.6",
-    "viem": "2.55.19"
+    "viem": "2.58.13"
   },
   "overrides": {
-    "ws": "8.21.0",
     "tar": "7.5.22"
   },
   "peerDependencies": {
