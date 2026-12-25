@@ -59,7 +59,7 @@
     "prool": "0.0.25",
     "react-native-passkey": "3.6.1",
     "typescript": "5.9.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@noble/curves": "2.3.0",
