@@ -60,18 +60,19 @@
     "prool": "0.0.25",
     "react-native-passkey": "3.6.1",
     "typescript": "5.9.3",
+    "viem": "2.58.13",
     "vitest": "4.1.12"
   },
   "dependencies": {
     "@noble/curves": "2.3.0",
-    "@scure/base": "1.2.6",
-    "viem": "2.58.13"
+    "@scure/base": "1.2.6"
   },
   "overrides": {
     "tar": "7.5.22"
   },
   "peerDependencies": {
-    "react-native-passkey": "^3.6.1"
+    "react-native-passkey": "^3.6.1",
+    "viem": "^2.55.19"
   },
   "peerDependenciesMeta": {
     "react-native-passkey": {
