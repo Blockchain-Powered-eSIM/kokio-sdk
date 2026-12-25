@@ -1,4 +1,4 @@
-import { WalletClient, Address } from 'viem';
+import { WalletClient, Address, Hex } from 'viem';
 import {
     InvalidClientError,
     UnconfiguredChainError,
@@ -12,6 +12,13 @@ import {
 export const ZERO = BigInt('0');
 
 export const SIGNATURE_VALIDITY_SECONDS = 180; // 3 minutes validity
+
+/**
+ * Kokio's Base builder code (`bc_5ektyus9`) as an ERC-8021 suffix, appended to
+ * the calldata of every transaction and user operation the SDK sends. Contracts
+ * ignore trailing bytes; Base's indexer reads them to credit the activity to Kokio.
+ */
+export const BASE_BUILDER_CODE_SUFFIX: Hex = '0x62635f35656b74797573390b0080218021802180218021802180218021';
 
 // Gas estimation runs before a passkey signature exists, so the account hands the
 // bundler "0x" as a stub. Account4337 rejects any signature of 39 bytes or fewer

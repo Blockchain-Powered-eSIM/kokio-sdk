@@ -27,6 +27,7 @@ import { p256 } from "@noble/curves/nist.js";
 import { makeMockWalletClient } from "../../utils/mockClient.js";
 import { DeviceWallet, DeviceWalletFactory } from "../../../src/abis/index.js";
 import {
+  BASE_BUILDER_CODE_SUFFIX,
   baseSepoliaFactoryAddresses,
   CHAIN_ID,
   STUB_PRE_VERIFICATION_GAS_PAD,
@@ -66,6 +67,7 @@ import {
   _encodeCalls,
   _encodeSignature,
   _getFactoryArgs,
+  _getSmartWalletClient,
   _padGasEstimate,
   _signMessage,
   _signTypedData,
@@ -653,5 +655,26 @@ describe("_padGasEstimate", () => {
   it("covers the shortfall measured on Base Sepolia", () => {
     expect(STUB_VERIFICATION_GAS_PAD).toBeGreaterThanOrEqual(76_628n - 33_703n);
     expect(STUB_PRE_VERIFICATION_GAS_PAD).toBeGreaterThanOrEqual(11_536n);
+  });
+});
+
+// --- Base builder code -------------------------------------------------------
+// viem appends the client's dataSuffix to every user operation's callData.
+describe("_getSmartWalletClient builder code", () => {
+  it("sets the Base builder code as the client's dataSuffix", async () => {
+    const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+    const smartClient = await _getSmartWalletClient(client, "pimlico-key", "", account);
+
+    expect((smartClient as unknown as { dataSuffix: Hex }).dataSuffix).toBe(BASE_BUILDER_CODE_SUFFIX);
+  });
+
+  it("decodes to bc_5ektyus9 followed by the ERC-8021 marker", () => {
+    const code = "bc_5ektyus9";
+    const codeHex = toHex(code).slice(2);
+    const lengthHex = toHex(code.length, { size: 1 }).slice(2);
+    const schemaId = "00";
+    const marker = "80218021802180218021802180218021";
+
+    expect(BASE_BUILDER_CODE_SUFFIX).toBe(`0x${codeHex}${lengthHex}${schemaId}${marker}`);
   });
 });
