@@ -11,7 +11,7 @@ import {
 } from "viem/account-abstraction";
 import {
 	_chainId, _getChainSpecificConstants, ZERO, SIGNATURE_VALIDITY_SECONDS,
-	STUB_VERIFICATION_GAS_PAD, STUB_PRE_VERIFICATION_GAS_PAD, BASE_BUILDER_CODE_SUFFIX
+	STUB_VERIFICATION_GAS_PAD, STUB_PRE_VERIFICATION_GAS_PAD
 } from "../constants.js";
 import { CounterfactualMismatchError, toContractRevertError } from "../errors.js";
 import { _add0x, _concatUint8Arrays, _shouldRemoveLeadingZero } from "../utils.js";
@@ -564,7 +564,7 @@ export const _getSmartWalletClient = async (
 		transport: _splitTransport(bundlerURL, values.rpcURL),
 		paymaster,
 		paymasterContext: gasPolicyId ? { sponsorshipPolicyId: gasPolicyId } : undefined,
-		dataSuffix: BASE_BUILDER_CODE_SUFFIX,
+		dataSuffix: values.builderCodeSuffix,
 	}).extend(publicActions);
 
 	// Every user operation the SDK sends goes through here, so a revert is

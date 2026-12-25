@@ -4,6 +4,7 @@ import { base, baseSepolia } from "viem/chains";
 import {
   _chainId,
   _getChainSpecificConstants,
+  BASE_BUILDER_CODE_SUFFIX,
   CHAIN_ID,
   baseMainnetFactoryAddresses,
   baseSepoliaFactoryAddresses,
@@ -34,6 +35,11 @@ describe("_getChainSpecificConstants - configured chains", () => {
     expect(withKey.pimlicoRpcURL).toBe(
       `https://api.pimlico.io/v2/${CHAIN_ID.BASE_SEPOLIA}/rpc?apikey=KEY123`,
     );
+  });
+
+  it("gives both Base chains the Base builder code", () => {
+    expect(_getChainSpecificConstants(CHAIN_ID.BASE_MAINNET, RPC).builderCodeSuffix).toBe(BASE_BUILDER_CODE_SUFFIX);
+    expect(_getChainSpecificConstants(CHAIN_ID.BASE_SEPOLIA, RPC).builderCodeSuffix).toBe(BASE_BUILDER_CODE_SUFFIX);
   });
 });
 

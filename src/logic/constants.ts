@@ -15,8 +15,8 @@ export const SIGNATURE_VALIDITY_SECONDS = 180; // 3 minutes validity
 
 /**
  * Kokio's Base builder code (`bc_5ektyus9`) as an ERC-8021 suffix, appended to
- * the calldata of every transaction and user operation the SDK sends. Contracts
- * ignore trailing bytes; Base's indexer reads them to credit the activity to Kokio.
+ * the calldata of every transaction and user operation the SDK sends on Base.
+ * Contracts ignore trailing bytes; Base's indexer reads them to credit the activity to Kokio.
  */
 export const BASE_BUILDER_CODE_SUFFIX: Hex = '0x62635f35656b74797573390b0080218021802180218021802180218021';
 
@@ -56,6 +56,8 @@ export interface chainSpecifcConstants {
     rpcURL: string;
     pimlicoRpcURL: string;
     customErrors: typeof customErrors;
+    // Appended to every write on the chain. Undefined where no builder code applies.
+    builderCodeSuffix: Hex | undefined;
 }
 
 // From smart-contract-suite `deployments/base-8453-entrypoint-v8.json`.
@@ -112,10 +114,14 @@ export const _extractChainID = async (client: WalletClient) => {
     return _chainId(client);
 }
 
-// Maps each supported chain id to its factory-address book + viem chain.
-const CHAIN_CONFIG: Record<number, { factoryAddresses: Record<string, Address>; chain: chainSpecifcConstants["chain"] }> = {
-    [CHAIN_ID.BASE_MAINNET]: { factoryAddresses: baseMainnetFactoryAddresses, chain: base },
-    [CHAIN_ID.BASE_SEPOLIA]: { factoryAddresses: baseSepoliaFactoryAddresses, chain: baseSepolia },
+// Maps each supported chain id to its factory-address book, viem chain and builder code.
+const CHAIN_CONFIG: Record<number, {
+    factoryAddresses: Record<string, Address>;
+    chain: chainSpecifcConstants["chain"];
+    builderCodeSuffix?: Hex;
+}> = {
+    [CHAIN_ID.BASE_MAINNET]: { factoryAddresses: baseMainnetFactoryAddresses, chain: base, builderCodeSuffix: BASE_BUILDER_CODE_SUFFIX },
+    [CHAIN_ID.BASE_SEPOLIA]: { factoryAddresses: baseSepoliaFactoryAddresses, chain: baseSepolia, builderCodeSuffix: BASE_BUILDER_CODE_SUFFIX },
 };
 
 // A factory address book is only usable if every entry is a real 20-byte
@@ -147,5 +153,6 @@ export const _getChainSpecificConstants = (
         rpcURL: rpcURL,
         pimlicoRpcURL: pimlicoAPIKey ? `https://api.pimlico.io/v2/${chainID}/rpc?apikey=${pimlicoAPIKey}` : "",
         customErrors: customErrors,
+        builderCodeSuffix: config.builderCodeSuffix,
     };
 }
