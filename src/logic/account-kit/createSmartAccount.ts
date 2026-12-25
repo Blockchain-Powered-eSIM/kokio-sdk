@@ -564,6 +564,7 @@ export const _getSmartWalletClient = async (
 		transport: _splitTransport(bundlerURL, values.rpcURL),
 		paymaster,
 		paymasterContext: gasPolicyId ? { sponsorshipPolicyId: gasPolicyId } : undefined,
+		dataSuffix: values.builderCodeSuffix,
 	}).extend(publicActions);
 
 	// Every user operation the SDK sends goes through here, so a revert is

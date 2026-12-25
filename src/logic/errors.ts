@@ -25,6 +25,7 @@ import {
     ProtocolAdmin,
     PaymentAdapter,
 } from "../abis/index.js";
+import { _chainId, _getChainSpecificConstants } from "./constants.js";
 
 /**
  * Base class for every error the Kokio SDK throws deliberately. Consumers can
@@ -452,7 +453,7 @@ export const toContractRevertError = (err: unknown): ContractRevertError | null 
  * `client.writeContract`, but a revert comes back as a ContractRevertError
  * instead of viem's raw error chain. Its `decoded` is null when the selector
  * belongs to none of the Kokio contracts. Anything that is not a revert, such
- * as a network failure, is rethrown as-is.
+ * as a network failure, is rethrown as-is. Every write carries the chain's builder code, if it has one.
  *
  * Mirrors `WalletClient["writeContract"]`'s own generics rather than reading
  * them off `Parameters<...>`, since that would collapse the per-call overload
@@ -467,8 +468,10 @@ export const writeContractOrThrow = async <
     client: WalletClient,
     request: WriteContractParameters<abi, functionName, args, Chain | undefined, Account | undefined, chainOverride>,
 ): Promise<WriteContractReturnType> => {
+    const { builderCodeSuffix } = _getChainSpecificConstants(await _chainId(client), client.transport.url);
     try {
-        return await client.writeContract(request);
+        // The spread loses the generic narrowing, so it is re-asserted to the input's type.
+        return await client.writeContract({ ...request, dataSuffix: builderCodeSuffix } as typeof request);
     } catch (err) {
         throw toContractRevertError(err) ?? err;
     }

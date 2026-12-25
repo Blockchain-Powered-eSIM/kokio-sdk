@@ -28,7 +28,8 @@ export const _createAccountWithEOA = async (
         abi: DeviceWalletFactory,
         functionName: 'createAccount',
         args: [deviceUniqueIdentifier, deviceWalletOwnerKey, salt],
-        value: depositAmount
+        value: depositAmount,
+        dataSuffix: values.builderCodeSuffix
     });
 }
 

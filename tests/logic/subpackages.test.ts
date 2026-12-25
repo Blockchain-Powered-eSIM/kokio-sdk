@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { encodeFunctionData, maxUint256, type Address, type Hex } from "viem";
 
 import { makeMockSmartAccountClient } from "../utils/mockClient.js";
-import { baseSepoliaFactoryAddresses } from "../../src/logic/constants.js";
+import { BASE_BUILDER_CODE_SUFFIX, baseSepoliaFactoryAddresses } from "../../src/logic/constants.js";
 import {
   DeviceWallet,
   DeviceWalletFactory,
@@ -459,6 +459,7 @@ describe("EOA writeContract paths", () => {
     // createAccount is payable: 3 positional args + the deposit as msg.value.
     expect(arg.args).toEqual(["Device_11", OWNER_KEY, 1n]);
     expect(arg.value).toBe(100n);
+    expect(arg.dataSuffix).toBe(BASE_BUILDER_CODE_SUFFIX);
   });
 
   it("_createAccountWithEOA throws MISSING_EOA_WALLET without an account", async () => {
