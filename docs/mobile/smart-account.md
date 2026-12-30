@@ -60,4 +60,18 @@ const smartAccountClient = await kokio.smartAccount.getSmartWalletClient(account
 });
 ```
 
+If the bundler needs its own headers on each call, such as a backend that checks who is calling, pass a viem transport as `bundlerTransport` instead. It is used for the paymaster calls too, and wins over `bundlerUrl` when both are set.
+
+```ts
+import { http } from "viem";
+
+const smartAccountClient = await kokio.smartAccount.getSmartWalletClient(account, {
+  bundlerTransport: http("https://api.example.com/bundler", {
+    fetchOptions: { headers: { Authorization: `Bearer ${token}` } },
+  }),
+});
+```
+
+Chain reads go through the wallet client given to `Kokio`, using its own transport. A header or `fetchFn` set on that transport, such as an RPC provider token, applies to the SDK's reads as well.
+
 If a user operation would revert, sending it throws `ContractRevertError` with the contract's error name in `decoded.errorName`, and nothing is sent.
