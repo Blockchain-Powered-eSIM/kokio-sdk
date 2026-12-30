@@ -70,6 +70,7 @@ import {
   _encodeCalls,
   _encodeSignature,
   _getFactoryArgs,
+  _getSmartWallet,
   _getSmartWalletClient,
   _padGasEstimate,
   _signMessage,
@@ -695,5 +696,43 @@ describe("_getSmartWalletClient builder code", () => {
     const marker = "80218021802180218021802180218021";
 
     expect(BASE_BUILDER_CODE_SUFFIX).toBe(`0x${codeHex}${lengthHex}${schemaId}${marker}`);
+  });
+});
+
+// --- Chain reads use the caller's client --------------------------------------
+// An app that adds an auth header in its own transport needs it on every SDK read.
+const makeCallerClient = () => {
+  const caller = makeMockWalletClient({ chainId: CHAIN_ID.BASE_SEPOLIA, request: () => "0x1" });
+  return { caller, request: caller.request };
+};
+
+describe("chain reads go through the caller's client", () => {
+  it("sends the smart account's reads through it", async () => {
+    const { caller, request } = makeCallerClient();
+    onChainCounterfactual.mockResolvedValueOnce(await getCounterFactualAddress(caller, UID, OWNER_KEY, SALT));
+
+    const account = await _getSmartWallet(caller, "cred", "kokio.test", UID, OWNER_KEY, SALT);
+    await account.client.request({ method: "eth_blockNumber" });
+
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: "eth_blockNumber" }), undefined);
+  });
+
+  it("sends the smart wallet client's non-bundler calls through it", async () => {
+    const { caller, request } = makeCallerClient();
+    const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+
+    const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account);
+    await smartClient.request({ method: "eth_blockNumber" });
+
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: "eth_blockNumber" }), undefined);
+  });
+
+  it("keeps the caller's RPC URL on the smart wallet client", async () => {
+    const { caller } = makeCallerClient();
+    const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+
+    const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account);
+
+    expect(smartClient.transport.url).toBe(caller.transport.url);
   });
 });

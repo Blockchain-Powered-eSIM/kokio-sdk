@@ -1,5 +1,5 @@
 import {
-	http, createPublicClient, createTransport, publicActions, type Transport, type EIP1193RequestFn,
+	http, custom, createPublicClient, createTransport, publicActions, type Transport, type EIP1193RequestFn,
 	type SignableMessage, type Hash, WalletClient, Hex, encodeFunctionData,
 	Address, encodePacked, encodeAbiParameters, parseAbiParameters, getContract,
 	concat, keccak256, getContractAddress, getAddress,
@@ -420,6 +420,11 @@ export const _signUserOperationHash = async (credentialId: string, rpId: string,
 // same chain skip the extra RPC the drift guard costs.
 const _counterfactualVerifiedChains = new Set<number>();
 
+// Chain reads go through the caller's own client, so whatever its transport adds
+// (an auth header, a custom fetch) applies to them too. client.request already
+// retries, so this layer does not retry again.
+const _callerTransport = (client: WalletClient): Transport => custom(client, { retryCount: 0 });
+
 export const _getSmartWallet = async (
 	client: WalletClient,
 	credentialId: string,
@@ -442,7 +447,7 @@ export const _getSmartWallet = async (
 
 	return toSmartAccount({
 		// Reads (nonce, deployment check) go to the chain RPC, not the bundler.
-		client: createPublicClient({ chain: values.chain, transport: http(values.rpcURL) }),
+		client: createPublicClient({ chain: values.chain, transport: _callerTransport(client) }),
 
 		entryPoint: {
 			abi: entryPoint08Abi,
@@ -521,10 +526,10 @@ export const _padGasEstimate = (estimate: RawGasEstimate): RawGasEstimate => {
 // Routes bundler calls to Pimlico and everything else to the chain RPC. viem
 // ships no split transport, and the returned client needs both: the SDK reads
 // contracts through the same client it sends user operations with.
-const _splitTransport = (pimlicoRpcURL: string, rpcURL: string): Transport => {
+const _splitTransport = (pimlicoRpcURL: string, client: WalletClient): Transport => {
 
 	const bundler = http(pimlicoRpcURL)({});
-	const rpc = http(rpcURL)({});
+	const rpc = _callerTransport(client)({});
 
 	return ({ retryCount }) => createTransport(
 		{
@@ -545,7 +550,7 @@ const _splitTransport = (pimlicoRpcURL: string, rpcURL: string): Transport => {
 		},
 		// Chain constants are resolved from client.transport.url, so the chain
 		// RPC has to stay readable here.
-		{ url: rpcURL },
+		{ url: client.transport.url },
 	);
 }
 
@@ -569,8 +574,8 @@ export const _getSmartWalletClient = async (
 	const bundlerClient = createBundlerClient({
 		account,
 		chain: values.chain,
-		client: createPublicClient({ chain: values.chain, transport: http(values.rpcURL) }),
-		transport: _splitTransport(bundlerURL, values.rpcURL),
+		client: createPublicClient({ chain: values.chain, transport: _callerTransport(client) }),
+		transport: _splitTransport(bundlerURL, client),
 		paymaster,
 		paymasterContext: gasPolicyId ? { sponsorshipPolicyId: gasPolicyId } : undefined,
 		dataSuffix: values.builderCodeSuffix,
