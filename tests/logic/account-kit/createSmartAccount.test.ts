@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  custom,
   decodeAbiParameters,
   encodeFunctionData,
   encodePacked,
@@ -734,5 +735,47 @@ describe("chain reads go through the caller's client", () => {
     const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account);
 
     expect(smartClient.transport.url).toBe(caller.transport.url);
+  });
+});
+
+// --- Bundler transport ----------------------------------------------------------
+describe("_getSmartWalletClient bundlerTransport", () => {
+  const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+
+  const setup = async () => {
+    const { caller, request: callerRequest } = makeCallerClient();
+    const bundlerRequest = vi.fn(async () => ["0x4337"]);
+    const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account, {
+      bundlerUrl: "https://ignored.test.invalid",
+      bundlerTransport: custom({ request: bundlerRequest }),
+    });
+    return { smartClient, bundlerRequest, callerRequest };
+  };
+
+  it("sends bundler calls through it, not the caller's client", async () => {
+    const { smartClient, bundlerRequest, callerRequest } = await setup();
+
+    await smartClient.request({ method: "eth_supportedEntryPoints" });
+
+    expect(bundlerRequest).toHaveBeenCalledWith(expect.objectContaining({ method: "eth_supportedEntryPoints" }), undefined);
+    expect(callerRequest).not.toHaveBeenCalled();
+  });
+
+  it("sends paymaster calls through it", async () => {
+    const { smartClient, bundlerRequest } = await setup();
+    const paymaster = (smartClient as unknown as { paymaster: { request: (args: unknown) => Promise<unknown> } }).paymaster;
+
+    await paymaster.request({ method: "pm_getPaymasterStubData", params: [] });
+
+    expect(bundlerRequest).toHaveBeenCalledWith(expect.objectContaining({ method: "pm_getPaymasterStubData" }), undefined);
+  });
+
+  it("still pads gas estimates that come back through it", async () => {
+    const { smartClient, bundlerRequest } = await setup();
+    bundlerRequest.mockResolvedValueOnce({ verificationGasLimit: "0x0", preVerificationGas: "0x0" } as never);
+
+    const estimate = await smartClient.request({ method: "eth_estimateUserOperationGas" } as never);
+
+    expect(estimate).toEqual(_padGasEstimate({ verificationGasLimit: "0x0", preVerificationGas: "0x0" }));
   });
 });

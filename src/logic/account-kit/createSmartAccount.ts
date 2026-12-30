@@ -15,7 +15,7 @@ import {
 } from "../constants.js";
 import { CounterfactualMismatchError, toContractRevertError } from "../errors.js";
 import { _add0x, _concatUint8Arrays, _shouldRemoveLeadingZero } from "../utils.js";
-import { P256Key, WebAuthnSignature, KokioSmartAccount, KokioSmartAccountClient } from "../../types.js";
+import { P256Key, WebAuthnSignature, KokioSmartAccount, KokioSmartAccountClient, BundlerOptions } from "../../types.js";
 import { DeviceWallet, DeviceWalletFactory } from "../../abis/index.js";
 
 import { base64urlnopad } from "@scure/base";
@@ -523,12 +523,12 @@ export const _padGasEstimate = (estimate: RawGasEstimate): RawGasEstimate => {
 	};
 }
 
-// Routes bundler calls to Pimlico and everything else to the chain RPC. viem
+// Routes bundler calls to the bundler and everything else to the chain RPC. viem
 // ships no split transport, and the returned client needs both: the SDK reads
 // contracts through the same client it sends user operations with.
-const _splitTransport = (pimlicoRpcURL: string, client: WalletClient): Transport => {
+const _splitTransport = (bundlerTransport: Transport, client: WalletClient): Transport => {
 
-	const bundler = http(pimlicoRpcURL)({});
+	const bundler = bundlerTransport({});
 	const rpc = _callerTransport(client)({});
 
 	return ({ retryCount }) => createTransport(
@@ -559,23 +559,23 @@ export const _getSmartWalletClient = async (
 	pimlicoAPIKey: string,
 	gasPolicyId: string,
 	account: KokioSmartAccount,
-	bundlerUrl?: string
+	bundler: BundlerOptions = {}
 ): Promise<KokioSmartAccountClient> => {
 
 	const chainID = await _chainId(client);
 	const rpcURL = client.transport.url;
 	const values = _getChainSpecificConstants(chainID, rpcURL, pimlicoAPIKey);
-	const bundlerURL = bundlerUrl ?? values.pimlicoRpcURL;
+	const bundlerTransport = bundler.bundlerTransport ?? http(bundler.bundlerUrl ?? values.pimlicoRpcURL);
 
 	// Pimlico sponsors via ERC-7677 and reads the policy from `sponsorshipPolicyId`.
 	// A policy is optional there, so an empty id sends no context at all.
-	const paymaster = createPaymasterClient({ transport: http(bundlerURL) });
+	const paymaster = createPaymasterClient({ transport: bundlerTransport });
 
 	const bundlerClient = createBundlerClient({
 		account,
 		chain: values.chain,
 		client: createPublicClient({ chain: values.chain, transport: _callerTransport(client) }),
-		transport: _splitTransport(bundlerURL, client),
+		transport: _splitTransport(bundlerTransport, client),
 		paymaster,
 		paymasterContext: gasPolicyId ? { sponsorshipPolicyId: gasPolicyId } : undefined,
 		dataSuffix: values.builderCodeSuffix,
