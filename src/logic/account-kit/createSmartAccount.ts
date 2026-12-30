@@ -556,7 +556,7 @@ const _splitTransport = (bundlerTransport: Transport, client: WalletClient): Tra
 
 export const _getSmartWalletClient = async (
 	client: WalletClient,
-	pimlicoAPIKey: string,
+	pimlicoAPIKey: string | undefined,
 	gasPolicyId: string,
 	account: KokioSmartAccount,
 	bundler: BundlerOptions = {}

@@ -770,6 +770,18 @@ describe("_getSmartWalletClient bundlerTransport", () => {
     expect(bundlerRequest).toHaveBeenCalledWith(expect.objectContaining({ method: "pm_getPaymasterStubData" }), undefined);
   });
 
+  it("needs no Pimlico API key", async () => {
+    const { caller } = makeCallerClient();
+    const bundlerRequest = vi.fn(async () => ["0x4337"]);
+    const smartClient = await _getSmartWalletClient(caller, undefined, "", account, {
+      bundlerTransport: custom({ request: bundlerRequest }),
+    });
+
+    await smartClient.request({ method: "eth_supportedEntryPoints" });
+
+    expect(bundlerRequest).toHaveBeenCalled();
+  });
+
   it("still pads gas estimates that come back through it", async () => {
     const { smartClient, bundlerRequest } = await setup();
     bundlerRequest.mockResolvedValueOnce({ verificationGasLimit: "0x0", preVerificationGas: "0x0" } as never);

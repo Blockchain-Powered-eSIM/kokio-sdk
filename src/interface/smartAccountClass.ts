@@ -7,10 +7,10 @@ export class SmartAccountSubPackage {
     client: WalletClient;
     credentialId;
     rpId;
-    pimlicoAPIKey;
+    pimlicoAPIKey?: string;
     gasPolicyId;
 
-    constructor(client: WalletClient, credentialId: string, rpId: string, pimlicoAPIKey: string, gasPolicyId: string) {
+    constructor(client: WalletClient, credentialId: string, rpId: string, pimlicoAPIKey: string | undefined, gasPolicyId: string) {
         this.client = client;
         this.credentialId = credentialId;
         this.rpId = rpId;
