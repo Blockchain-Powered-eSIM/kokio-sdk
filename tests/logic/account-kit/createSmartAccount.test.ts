@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  custom,
   decodeAbiParameters,
   encodeFunctionData,
   encodePacked,
@@ -70,6 +71,7 @@ import {
   _encodeCalls,
   _encodeSignature,
   _getFactoryArgs,
+  _getSmartWallet,
   _getSmartWalletClient,
   _padGasEstimate,
   _signMessage,
@@ -695,5 +697,97 @@ describe("_getSmartWalletClient builder code", () => {
     const marker = "80218021802180218021802180218021";
 
     expect(BASE_BUILDER_CODE_SUFFIX).toBe(`0x${codeHex}${lengthHex}${schemaId}${marker}`);
+  });
+});
+
+// --- Chain reads use the caller's client --------------------------------------
+// An app that adds an auth header in its own transport needs it on every SDK read.
+const makeCallerClient = () => {
+  const caller = makeMockWalletClient({ chainId: CHAIN_ID.BASE_SEPOLIA, request: () => "0x1" });
+  return { caller, request: caller.request };
+};
+
+describe("chain reads go through the caller's client", () => {
+  it("sends the smart account's reads through it", async () => {
+    const { caller, request } = makeCallerClient();
+    onChainCounterfactual.mockResolvedValueOnce(await getCounterFactualAddress(caller, UID, OWNER_KEY, SALT));
+
+    const account = await _getSmartWallet(caller, "cred", "kokio.test", UID, OWNER_KEY, SALT);
+    await account.client.request({ method: "eth_blockNumber" });
+
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: "eth_blockNumber" }), undefined);
+  });
+
+  it("sends the smart wallet client's non-bundler calls through it", async () => {
+    const { caller, request } = makeCallerClient();
+    const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+
+    const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account);
+    await smartClient.request({ method: "eth_blockNumber" });
+
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: "eth_blockNumber" }), undefined);
+  });
+
+  it("keeps the caller's RPC URL on the smart wallet client", async () => {
+    const { caller } = makeCallerClient();
+    const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+
+    const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account);
+
+    expect(smartClient.transport.url).toBe(caller.transport.url);
+  });
+});
+
+// --- Bundler transport ----------------------------------------------------------
+describe("_getSmartWalletClient bundlerTransport", () => {
+  const account = { address: "0x00000000000000000000000000000000000acc01" } as never;
+
+  const setup = async () => {
+    const { caller, request: callerRequest } = makeCallerClient();
+    const bundlerRequest = vi.fn(async () => ["0x4337"]);
+    const smartClient = await _getSmartWalletClient(caller, "pimlico-key", "", account, {
+      bundlerUrl: "https://ignored.test.invalid",
+      bundlerTransport: custom({ request: bundlerRequest }),
+    });
+    return { smartClient, bundlerRequest, callerRequest };
+  };
+
+  it("sends bundler calls through it, not the caller's client", async () => {
+    const { smartClient, bundlerRequest, callerRequest } = await setup();
+
+    await smartClient.request({ method: "eth_supportedEntryPoints" });
+
+    expect(bundlerRequest).toHaveBeenCalledWith(expect.objectContaining({ method: "eth_supportedEntryPoints" }), undefined);
+    expect(callerRequest).not.toHaveBeenCalled();
+  });
+
+  it("sends paymaster calls through it", async () => {
+    const { smartClient, bundlerRequest } = await setup();
+    const paymaster = (smartClient as unknown as { paymaster: { request: (args: unknown) => Promise<unknown> } }).paymaster;
+
+    await paymaster.request({ method: "pm_getPaymasterStubData", params: [] });
+
+    expect(bundlerRequest).toHaveBeenCalledWith(expect.objectContaining({ method: "pm_getPaymasterStubData" }), undefined);
+  });
+
+  it("needs no Pimlico API key", async () => {
+    const { caller } = makeCallerClient();
+    const bundlerRequest = vi.fn(async () => ["0x4337"]);
+    const smartClient = await _getSmartWalletClient(caller, undefined, "", account, {
+      bundlerTransport: custom({ request: bundlerRequest }),
+    });
+
+    await smartClient.request({ method: "eth_supportedEntryPoints" });
+
+    expect(bundlerRequest).toHaveBeenCalled();
+  });
+
+  it("still pads gas estimates that come back through it", async () => {
+    const { smartClient, bundlerRequest } = await setup();
+    bundlerRequest.mockResolvedValueOnce({ verificationGasLimit: "0x0", preVerificationGas: "0x0" } as never);
+
+    const estimate = await smartClient.request({ method: "eth_estimateUserOperationGas" } as never);
+
+    expect(estimate).toEqual(_padGasEstimate({ verificationGasLimit: "0x0", preVerificationGas: "0x0" }));
   });
 });

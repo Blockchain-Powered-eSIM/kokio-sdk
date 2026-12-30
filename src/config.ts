@@ -36,7 +36,13 @@ export class Kokio {
     viemWalletClient: WalletClient;
     credentialId: string;
     rpId: string;
-    pimlicoAPIKey: string;
+    /**
+     * Pimlico API key, used only to build the default bundler URL when
+     * `getSmartWalletClient` is given no `bundlerUrl` or `bundlerTransport`.
+     *
+     * TODO: remove. It is redundant once the backend's Pimlico webhook sponsors user operations.
+     */
+    pimlicoAPIKey?: string;
     gasPolicyId: string;
     smartAccountClient?: KokioSmartAccountClient;
     deviceWalletAddress?: Address;
@@ -57,7 +63,7 @@ export class Kokio {
         viemWalletClient: WalletClient,
         credentialId: string,
         rpId: string,
-        pimlicoAPIKey: string,
+        pimlicoAPIKey: string | undefined,
         gasPolicyId: string,
         smartAccountClient?: KokioSmartAccountClient,
         deviceWalletAddress?: Address,

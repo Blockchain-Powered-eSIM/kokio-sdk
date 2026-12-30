@@ -82,6 +82,21 @@ export type KokioSmartAccount = SmartAccount;
 export type KokioSmartAccountClient =
     BundlerClient<Transport, Chain, SmartAccount> & PublicActions<Transport, Chain>;
 
+/**
+ * Where a smart wallet client sends its user operations. The endpoint must also
+ * answer the ERC-7677 paymaster methods. With neither field set, Pimlico is used,
+ * keyed by the API key given to `Kokio`.
+ */
+export type BundlerOptions = {
+    /** Bundler endpoint URL. */
+    bundlerUrl?: string;
+    /**
+     * Transport for the bundler, for when each call needs its own headers, such as
+     * a backend that checks who is calling. Wins over `bundlerUrl` when both are set.
+     */
+    bundlerTransport?: Transport;
+};
+
 export type WebAuthnSignature = {
     authenticatorData: Hex,
     clientDataJSON: string,
